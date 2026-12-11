@@ -236,6 +236,7 @@ function drawLinks(){const {a,o}=P,d=selDay();const L=[
  ['Puget Sound marine',`https://forecast.weather.gov/shmrn.php?mz=pzz135`],
  ['American Whitewater','https://www.americanwhitewater.org/content/River/view/river-index'],
  ['Kitsap water trails','https://kitsappeninsulawatertrails.com/maps/'],
+ ['My river list','https://claude.ai/artifact/XstHZbamKhrsDTLRGyS7k8'],
  ['Google Maps',`https://www.google.com/maps/search/?api=1&query=${a},${o}`]];
  const permits=[['Discover Pass (state parks, DNR, WDFW)','https://discoverpass.wa.gov'],['Northwest Forest Pass, Recreation.gov','https://www.recreation.gov'],['Olympic NP conditions','https://www.nps.gov/olym/planyourvisit/conditions.htm'],['Rainier NP conditions','https://www.nps.gov/mora/planyourvisit/conditions.htm']];
  $('links').innerHTML=L.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a>`).join('')+`<div style="margin-top:8px"><b>Parking and permits</b></div>`+permits.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a>`).join('')}
