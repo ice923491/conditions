@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conditions</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f7,#0f1720);--card:light-dark(#fff,#18232f);--ink:light-dark(#14202b,#e6edf3);--mut:light-dark(#5b6b7a,#93a4b4);--line:light-dark(#dde3e9,#263544);--navy:#1f3a5f;--water:#1d7fc4;--sun:#e8a317;--bad:#d1372b;--ok:#2e8b57}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--navy);color:#fff;padding:14px max(4vw,12px) 12px}
+h1{margin:0 0 8px;font-size:20px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;font-size:16px;border-radius:8px;border:1px solid var(--line);padding:9px 11px;background:var(--card);color:var(--ink);min-height:42px}
+header input[type=search]{flex:1 1 220px}
+button{cursor:pointer;background:var(--water);color:#fff;border:0;font-weight:600}
+button.ghost{background:transparent;color:inherit;border:1px solid rgba(255,255,255,.4)}
+#results{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+#results button{background:#fff2;text-align:left;font-weight:400}
+#favs{margin-top:8px;gap:6px}#favs button{background:#fff2;font-weight:400;min-height:34px;padding:5px 10px}
+#map{height:220px}
+main{padding:12px max(4vw,12px) 40px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));max-width:1400px;margin:auto}
+.place{grid-column:1/-1;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center}
+.place h2{margin:0;font-size:22px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+section h3{margin:0 0 8px;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+section h3 small{font-weight:400;color:var(--mut);font-size:13px}
+.mut{color:var(--mut);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mut);font-weight:500;font-size:12px}
+.scroll{overflow-x:auto}
+.big{font-size:26px;font-weight:700}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;color:#fff}
+.alert{background:var(--bad);color:#fff;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px}
+.links a{display:inline-block;margin:3px 10px 3px 0;color:var(--water)}
+.cams{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.cams img{width:100%;border-radius:6px;display:block}
+.cams div{font-size:12px;color:var(--mut)}
+.hide{display:none!important}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px}
+.kv b{font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>Conditions</h1>
+  <form id="f" class="row">
+    <input id="q" type="search" placeholder="Place, trailhead, launch, or lat, lon" autocomplete="off">
+    <button>Search</button>
+    <button type="button" id="here" class="ghost">My location</button>
+  </form>
+  <div id="results"></div>
+  <div id="favs" class="row"></div>
+</header>
+<div id="map"></div>
+<main id="main">
+  <div class="place">
+    <div><h2 id="pname">Pick a spot</h2><div class="mut" id="pmeta">Search, tap the map, or pick a saved spot</div></div>
+    <div class="row">
+      <select id="mode"><option value="all">Everything</option><option value="paddle">Paddle</option><option value="land">Hike, ride, drive</option></select>
+      <input id="day" type="date">
+      <button id="star" type="button">Save spot</button>
+    </div>
+  </div>
+  <section id="sWx"><h3>Weather <small id="wxSrc"></small></h3><div id="wx" class="mut">No spot yet</div></section>
+  <section id="sSun"><h3>Sun <small>sun angle for your direction</small></h3>
+    <div class="row" style="margin-bottom:8px"><label class="mut" for="hdg">Heading</label>
+      <select id="hdg"><option>N</option><option>NE</option><option>E</option><option>SE</option><option>S</option><option>SW</option><option selected>W</option><option>NW</option></select></div>
+    <div id="sun" class="mut">No spot yet</div></section>
+  <section id="sTide" data-k="paddle"><h3>Tides <small id="tideSrc"></small></h3><div id="tide" class="mut">No spot yet</div></section>
+  <section id="sCur" data-k="paddle"><h3>Currents <small id="curSrc"></small></h3><div id="cur" class="mut">No spot yet</div></section>
+  <section id="sRoad" data-k="land"><h3>Roads, passes, cameras <small>WSDOT</small></h3><div id="road" class="mut">No spot yet</div></section>
+  <section id="sAva" data-k="land"><h3>Avalanche <small>NWAC</small></h3><div id="ava" class="mut">No spot yet</div></section>
+  <section id="sRiv"><h3>River flow <small>USGS gauges</small></h3><div id="riv" class="mut">No spot yet</div></section>
+  <section id="sLinks"><h3>Links and passes</h3><div id="links" class="links mut">No spot yet</div></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R=Math.PI/180;
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const mi=(a,b,c,d)=>{const x=Math.sin((c-a)*R/2)**2+Math.cos(a*R)*Math.cos(c*R)*Math.sin((d-b)*R/2)**2;return 3958.8*2*Math.asin(Math.sqrt(x))};
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
+const tfmt=d=>d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+const dfmt=d=>d.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});
+const nt=s=>new Date(s.replace(' ','T'));
+async function J(url){const r=await fetch(url,{headers:{Accept:'application/geo+json, application/json'}});if(!r.ok)throw new Error(r.status+' '+url.split('/')[2]);return r.json()}
+const DIRS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const comp=b=>DIRS[Math.round(((b%360)+360)%360/22.5)%16];
+const H8={N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315};
+let P=null;
+const today=new Date();$('day').value=today.getFullYear()+'-'+pad(today.getMonth()+1)+'-'+pad(today.getDate());
+const selDay=()=>{const [y,m,d]=$('day').value.split('-').map(Number);return new Date(y,m-1,d)};
+
+// Map
+const map=L.map('map',{zoomControl:true}).setView([47.6,-122.3],7);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'&copy; OpenStreetMap'}).addTo(map);
+const mk=L.circleMarker([0,0],{radius:9,color:'#fff',weight:3,fillColor:'#d1372b',fillOpacity:1});
+map.on('click',e=>go(e.latlng.lat,e.latlng.lng,null));
+
+// Search
+$('f').addEventListener('submit',async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;
+  const m=q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);if(m)return go(+m[1],+m[2],null);
+  $('results').innerHTML='<span>Searching…</span>';
+  try{const d=await J('https://photon.komoot.io/api/?limit=6&lat=47.6&lon=-122.3&q='+encodeURIComponent(q));
+    const f=d.features||[];if(!f.length){$('results').innerHTML='<span>No match. Try a nearby town, or tap the map.</span>';return}
+    $('results').innerHTML=f.map((x,i)=>{const p=x.properties;const nm=[p.name,p.city||p.county,p.state].filter(Boolean).join(', ');return `<button type="button" data-i="${i}">${esc(nm)} <span style="opacity:.7">${esc(p.osm_value||'')}</span></button>`}).join('');
+    $('results').querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=f[+b.dataset.i];const c=x.geometry.coordinates;$('results').innerHTML='';go(c[1],c[0],x.properties.name)});
+  }catch(err){$('results').innerHTML='<span>Search failed ('+esc(err.message)+')</span>'}});
+$('here').onclick=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>go(p.coords.latitude,p.coords.longitude,'My location'),()=>alertBar('Location not allowed')):0;
+function alertBar(t){$('results').textContent=t}
+
+// Favorites
+function drawFavs(){const f=ls.get('favs',[]);$('favs').innerHTML=f.map((x,i)=>`<button type="button" data-i="${i}">${esc(x.n)}</button>`).join('');
+  $('favs').querySelectorAll('button').forEach(b=>{b.onclick=()=>{const x=f[+b.dataset.i];go(x.a,x.o,x.n)};b.oncontextmenu=e=>{e.preventDefault();if(window.confirm?.('Remove '+f[+b.dataset.i].n+'?')){f.splice(+b.dataset.i,1);ls.set('favs',f);drawFavs()}}})}
+$('star').onclick=()=>{if(!P)return;const f=ls.get('favs',[]);const n=(window.prompt?.('Name this spot',P.n)||P.n).trim();f.push({n,a:P.a,o:P.o});ls.set('favs',f);drawFavs()};
+drawFavs();
+
+$('mode').onchange=()=>{const m=$('mode').value;document.querySelectorAll('section[data-k]').forEach(s=>s.classList.toggle('hide',m!=='all'&&s.dataset.k!==m))};
+$('day').onchange=()=>P&&(drawSun(),loadTide(),loadCur());
+$('hdg').onchange=()=>P&&drawSun();
+
+function go(a,o,n){a=+(+a).toFixed(4);o=+(+o).toFixed(4);P={a,o,n:n||`${a}, ${o}`};
+  location.hash=`${a},${o}`;ls.set('last',P);
+  mk.setLatLng([a,o]).addTo(map);map.setView([a,o],Math.max(map.getZoom(),10));
+  $('pname').textContent=P.n;$('pmeta').textContent=`${a}, ${o}`;
+  loadWx();drawSun();loadTide();loadCur();loadRoad();loadAva();loadRiv();drawLinks();}
+
+// Weather (NWS)
+async function loadWx(){const el=$('wx');el.textContent='Loading…';
+  try{const pt=(await J(`https://api.weather.gov/points/${P.a},${P.o}`)).properties;
+    const rl=pt.relativeLocation?.properties;if(!P.n.includes(',')||P.n.match(/^-?\d/)){if(rl){P.n=P.n.match(/^-?\d|My location/)?`Near ${rl.city}, ${rl.state}`:P.n;$('pname').textContent=P.n}}
+    const [fc,hr,gd,al]=await Promise.all([J(pt.forecast),J(pt.forecastHourly),J(pt.forecastGridData),J(`https://api.weather.gov/alerts/active?point=${P.a},${P.o}`).catch(()=>({features:[]}))]);
+    const g=gd.properties,elev=Math.round((g.elevation?.value||0)*3.281);
+    const val=(s,t)=>{for(const v of (s?.values||[])){const [st,du]=v.validTime.split('/');const t0=new Date(st);const h=+(du.match(/(\d+)H/)||[0,0])[1]+24*+(du.match(/P(\d+)D/)||[0,0])[1];if(t>=t0&&t<t0.getTime()+h*36e5)return v.value}return null};
+    const now=Date.now(),in48=now+48*36e5;let snow=0;for(const v of (g.snowfallAmount?.values||[])){const t0=new Date(v.validTime.split('/')[0]);if(t0>=now-36e5&&t0<in48)snow+=v.value||0}
+    const sl=val(g.snowLevel,new Date());
+    $('wxSrc').textContent=`NWS grid ${g.gridId||''} · elev ${elev} ft`;
+    const per=hr.properties.periods.slice(0,12);
+    const alerts=(al.features||[]).map(a=>`<div class="alert"><b>${esc(a.properties.event)}</b> ${esc(a.properties.headline||'')}</div>`).join('');
+    const p0=fc.properties.periods;
+    el.innerHTML=`${alerts}<div class="row" style="gap:18px;margin-bottom:6px"><div><div class="big">${per[0].temperature}°</div><div class="mut">${esc(per[0].shortForecast)}</div></div>
+      <div class="kv"><span>Wind</span><b>${esc(per[0].windDirection)} ${esc(per[0].windSpeed)}${gust(val(g.windGust,new Date()))}</b>
+      <span>Snow next 48 h</span><b>${(snow/25.4).toFixed(1)} in</b>${sl!=null?`<span>Snow level</span><b>${Math.round(sl*3.281/100)*100} ft</b>`:''}</div></div>
+      <div class="scroll"><table><tr><th>Time</th><th>Temp</th><th>Wind</th><th>Gust</th><th>Rain</th><th>Sky</th></tr>${per.map(h=>{const t=new Date(h.startTime);const gu=val(g.windGust,t);return `<tr><td>${t.getHours()===0?dfmt(t)+' ':''}${tfmt(t)}</td><td>${h.temperature}°</td><td>${esc(h.windDirection)} ${esc(h.windSpeed)}</td><td>${gu!=null?Math.round(gu/1.609)+' mph':''}</td><td>${h.probabilityOfPrecipitation?.value??0}%</td><td>${esc(h.shortForecast)}</td></tr>`}).join('')}</table></div>
+      <details style="margin-top:8px"><summary>Next 3 days</summary>${p0.slice(0,6).map(x=>`<p><b>${esc(x.name)}:</b> ${esc(x.detailedForecast)}</p>`).join('')}</details>`;
+  }catch(e){el.innerHTML=`Weather failed (${esc(e.message)}). NWS covers the US only.`}}
+const gust=k=>k?`, gusts ${Math.round(k/1.609)} mph`:'';
+
+// Sun (computed here)
+function sunAt(d,lat,lon){const dd=d/864e5-0.5+2440588-2451545,M=R*(357.5291+0.98560028*dd),C=R*(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M)),Lm=M+C+R*102.9372+Math.PI,e=R*23.4397;
+  const dec=Math.asin(Math.sin(Lm)*Math.sin(e)),ra=Math.atan2(Math.sin(Lm)*Math.cos(e),Math.cos(Lm)),H=R*(280.16+360.9856235*dd)+R*lon-ra,ph=R*lat;
+  const alt=Math.asin(Math.sin(ph)*Math.sin(dec)+Math.cos(ph)*Math.cos(dec)*Math.cos(H));const az=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(ph)-Math.tan(dec)*Math.cos(ph));
+  return{alt:alt/R,brg:(az/R+180+360)%360}}
+function drawSun(){const d0=selDay(),st=[];for(let m=0;m<=1440;m+=4){const t=new Date(d0.getTime()+m*6e4);st.push({t,...sunAt(t,P.a,P.o)})}
+  const cross=lv=>{let up=null,dn=null;for(let i=1;i<st.length;i++){const a=st[i-1],b=st[i];if(a.alt<lv&&b.alt>=lv&&!up)up=b;if(a.alt>=lv&&b.alt<lv)dn=a}return[up,dn]};
+  const [rise,set]=cross(-0.833),[g1,g2]=cross(6),noon=st.reduce((x,y)=>y.alt>x.alt?y:x);
+  const h=H8[$('hdg').value],back=(h+180)%360;
+  const win=hd=>{const w=[];let cur=null;for(const s of st){const df=Math.abs(((s.brg-hd+540)%360)-180);const hit=s.alt>-0.5&&s.alt<25&&df<=35;if(hit&&!cur)cur={a:s.t};if(!hit&&cur){cur.b=s.t;w.push(cur);cur=null}}if(cur){cur.b=st.at(-1).t;w.push(cur)}return w.length?w.map(x=>`${tfmt(x.a)} to ${tfmt(x.b)}`).join(', '):'never, sun stays out of your eyes'};
+  $('sun').innerHTML=!rise?'Sun does not rise this day.':`<div class="kv"><span>Sunrise</span><b>${tfmt(rise.t)} <span class="mut">${comp(rise.brg)} (${Math.round(rise.brg)}°)</span></b>
+   <span>Sunset</span><b>${tfmt(set.t)} <span class="mut">${comp(set.brg)} (${Math.round(set.brg)}°)</span></b>
+   <span>High point</span><b>${tfmt(noon.t)}, ${Math.round(noon.alt)}° up in the ${comp(noon.brg)}</b>
+   <span>Golden light</span><b>${g1?`until ${tfmt(g1.t)}, after ${tfmt(g2.t)}`:'all day (low sun)'}</b>
+   <span>Glare heading ${$('hdg').value}</span><b>${win(h)}</b>
+   <span>Glare heading ${comp(back).replace(/^(.)(.)(.)$/,'$2$3')}</span><b>${win(back)}</b></div>
+   <div class="mut" style="margin-top:6px">Glare means the sun is low (under 25°) and within 35° of where you're facing. Second line is your return leg.</div>`}
+
+// Tides (NOAA nearest station)
+async function stations(type){const k='st_'+type,c=ls.get(k,null);if(c&&Date.now()-c.t<30*864e5)return c.s;
+  const d=await J(`https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=${type}`);
+  const s=d.stations.filter(x=>type!=='currentpredictions'||x.type!=='W').map(x=>[x.id,x.name,+x.lat,+x.lng,x.currbin||0]);ls.set(k,{t:Date.now(),s});return s}
+const nearest=(s,n)=>s.map(x=>[...x,mi(P.a,P.o,x[2],x[3])]).sort((a,b)=>a[5]-b[5]).slice(0,n);
+async function loadTide(){const el=$('tide');el.textContent='Loading…';
+  try{const [s]=nearest(await stations('tidepredictions'),1);if(s[5]>40){el.textContent='No tide station within 40 miles.';$('tideSrc').textContent='';return}
+    const d=await J(`https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&station=${s[0]}&begin_date=${ymd(selDay())}&range=48&datum=MLLW&units=english&time_zone=lst_ldt&interval=hilo&format=json&application=conditions`);
+    $('tideSrc').textContent=`${s[1]} · ${s[5].toFixed(1)} mi`;
+    el.innerHTML=`<table><tr><th>Day</th><th>Time</th><th></th><th>Height</th></tr>${(d.predictions||[]).map(p=>{const t=nt(p.t);return`<tr><td>${dfmt(t)}</td><td>${tfmt(t)}</td><td><span class="pill" style="background:${p.type==='H'?'var(--water)':'#6b7c8c'}">${p.type==='H'?'High':'Low'}</span></td><td>${(+p.v).toFixed(1)} ft</td></tr>`}).join('')}</table>
+      <div class="links" style="margin-top:6px"><a href="https://www.tide-forecast.com/locations/${encodeURIComponent(s[1].split(',')[0].trim().replace(/\s+/g,'-'))}-Washington/tides/latest" target="_blank" rel="noopener">Tide Forecast chart</a><a href="https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=${s[0]}" target="_blank" rel="noopener">NOAA station</a></div>`;
+  }catch(e){el.textContent='Tides failed ('+e.message+')'}}
+async function loadCur(){const el=$('cur');el.textContent='Loading…';
+  try{const ns=nearest(await stations('currentpredictions'),4).filter(x=>x[5]<15);if(!ns.length){el.textContent='No current station within 15 miles.';$('curSrc').textContent='';return}
+    for(const s of ns){const d=await J(`https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=currents_predictions&station=${s[0]}&bin=${s[4]||1}&begin_date=${ymd(selDay())}&range=24&interval=MAX_SLACK&units=english&time_zone=lst_ldt&format=json&application=conditions`);
+      const cp=d.current_predictions?.cp;if(!cp)continue;$('curSrc').textContent=`${s[1]} · ${s[5].toFixed(1)} mi`;
+      el.innerHTML=`<table><tr><th>Time</th><th>Event</th><th>Speed</th><th>Toward</th></tr>${cp.map(c=>{const t=nt(c.Time),ty=c.Type;const dir=ty==='flood'?c.meanFloodDir:ty==='ebb'?c.meanEbbDir:null;return`<tr><td>${tfmt(t)}</td><td>${ty==='slack'?'Slack':ty==='flood'?'Max flood':'Max ebb'}</td><td>${ty==='slack'?'':Math.abs(c.Velocity_Major).toFixed(1)+' kt'}</td><td>${dir!=null?comp(dir):''}</td></tr>`}).join('')}</table>`;return}
+    el.textContent='No current predictions near here.'}catch(e){el.textContent='Currents failed ('+e.message+')'}}
+
+// WSDOT (needs free access code; JSONP)
+function jsonp(url){return new Promise((ok,no)=>{const cb='cb'+Math.random().toString(36).slice(2);const s=document.createElement('script');const tm=setTimeout(()=>{cl();no(new Error('no answer'))},12000);
+  const cl=()=>{clearTimeout(tm);delete window[cb];s.remove()};window[cb]=d=>{cl();ok(d)};s.onerror=()=>{cl();no(new Error('blocked'))};s.src=url+'&callback='+cb;document.head.append(s)})}
+const PASSES=[['Snoqualmie I-90',47.424,-121.413],['Stevens US 2',47.746,-121.089],['White US 12',46.638,-121.391],['Blewett US 97',47.335,-120.578],['Chinook SR 410',46.872,-121.519],['Cayuse SR 123',46.871,-121.533],['North Cascades SR 20',48.525,-120.654],['Loup Loup SR 20',48.394,-119.905],['Sherman SR 20',48.606,-118.462],['Satus US 97',45.988,-120.658],['Manastash Ridge I-82',46.888,-120.425],['Mount Baker SR 542',48.862,-121.679]];
+async function loadRoad(){const el=$('road'),code=ls.get('wsdot','');
+  const np=PASSES.map(p=>[...p,mi(P.a,P.o,p[1],p[2])]).sort((a,b)=>a[3]-b[3]).slice(0,3);
+  const base=`<div class="links"><a href="https://wsdot.com/travel/real-time/mountainpasses" target="_blank" rel="noopener">WSDOT pass reports</a><a href="https://wsdot.com/travel/real-time/map" target="_blank" rel="noopener">WSDOT map and cameras</a></div>`;
+  if(!code){el.innerHTML=`<div class="kv">${np.map(p=>`<span>${esc(p[0])}</span><b>${p[3].toFixed(0)} mi</b>`).join('')}</div>${base}${codeForm()}`;bindCode();return}
+  el.textContent='Loading…';const A='https://wsdot.wa.gov/Traffic/api/';
+  try{const [pc,cams,al]=await Promise.all([jsonp(`${A}MountainPassConditions/MountainPassConditionsREST.svc/GetMountainPassConditionsAsJson?AccessCode=${encodeURIComponent(code)}`),jsonp(`${A}HighwayCameras/HighwayCamerasREST.svc/GetCamerasAsJson?AccessCode=${encodeURIComponent(code)}`),jsonp(`${A}HighwayAlerts/HighwayAlertsREST.svc/GetAlertsAsJson?AccessCode=${encodeURIComponent(code)}`).catch(()=>[])]);
+    const ps=pc.map(p=>({...p,d:mi(P.a,P.o,p.Latitude,p.Longitude)})).sort((a,b)=>a.d-b.d).slice(0,3);
+    const cs=cams.filter(c=>c.IsActive&&c.CameraLocation).map(c=>({...c,d:mi(P.a,P.o,c.CameraLocation.Latitude,c.CameraLocation.Longitude)})).filter(c=>c.d<40).sort((a,b)=>a.d-b.d).slice(0,6);
+    const as=(al||[]).filter(a=>a.StartRoadwayLocation?.Latitude).map(a=>({...a,d:mi(P.a,P.o,a.StartRoadwayLocation.Latitude,a.StartRoadwayLocation.Longitude)})).filter(a=>a.d<30).sort((a,b)=>a.d-b.d).slice(0,5);
+    const rs=p=>[p.RestrictionOne,p.RestrictionTwo].filter(r=>r&&r.RestrictionText).map(r=>`${esc(r.TravelDirection)}: ${esc(r.RestrictionText)}`).join('<br>');
+    el.innerHTML=ps.map(p=>`<p style="margin:0 0 8px"><b>${esc(p.MountainPassName)}</b> <span class="mut">${p.d.toFixed(0)} mi · ${p.TemperatureInFahrenheit??'?'}°F</span><br>${esc(p.RoadCondition)}${p.WeatherCondition?' · '+esc(p.WeatherCondition):''}<br><span class="mut">${rs(p)}</span></p>`).join('')
+      +(as.length?`<b>Alerts nearby</b>${as.map(a=>`<div class="mut">${a.d.toFixed(0)} mi · ${esc(a.HeadlineDescription)}</div>`).join('')}`:'')
+      +(cs.length?`<b style="display:block;margin-top:8px">Nearest cameras</b><div class="cams">${cs.map(c=>`<a href="${esc(c.ImageURL)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(c.ImageURL)}" alt=""><div>${esc(c.Title)} · ${c.d.toFixed(0)} mi</div></a>`).join('')}</div>`:'<div class="mut">No WSDOT cameras within 40 mi.</div>')+base;
+  }catch(e){el.innerHTML=`<div class="mut">WSDOT feed did not answer (${esc(e.message)}). Check the access code.</div>${base}${codeForm()}`;bindCode()}}
+const codeForm=()=>`<form id="wf" class="row" style="margin-top:8px"><input id="wc" placeholder="WSDOT access code" value="${esc(ls.get('wsdot',''))}" style="flex:1"><button>Save</button></form><div class="mut">Free code from <a href="https://wsdot.wa.gov/traffic/api/" target="_blank" rel="noopener">wsdot.wa.gov/traffic/api</a> turns on live pass reports, alerts and camera images.</div>`;
+function bindCode(){$('wf').onsubmit=e=>{e.preventDefault();ls.set('wsdot',$('wc').value.trim());loadRoad()}}
+
+// Avalanche
+async function loadAva(){const el=$('ava');el.textContent='Loading…';
+  try{const d=await J('https://api.avalanche.org/v2/public/products/map-layer/NWAC');
+    const inR=(pt,r)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [xi,yi]=r[i],[xj,yj]=r[j];if((yi>pt[1])!==(yj>pt[1])&&pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi)c=!c}return c};
+    const hit=d.features.find(f=>{const g=f.geometry,ps=g.type==='Polygon'?[g.coordinates]:g.coordinates;return ps.some(p=>inR([P.o,P.a],p[0]))});
+    if(!hit){el.innerHTML='Not inside an NWAC forecast zone. <div class="links"><a href="https://nwac.us" target="_blank" rel="noopener">NWAC</a></div>';return}
+    const p=hit.properties;el.innerHTML=`<div><b>${esc(p.name)}</b> <span class="pill" style="background:${/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#888'};color:${p.danger_level>=3?'#fff':'#000'}">${esc(p.danger||'no rating')}</span></div><p style="margin:6px 0">${esc(p.travel_advice||'')}</p><div class="links"><a href="${/^https:\/\//.test(p.link)?esc(p.link):'https://nwac.us'}" target="_blank" rel="noopener">Full NWAC forecast</a></div>`;
+  }catch(e){el.innerHTML='Avalanche feed failed. <a href="https://nwac.us" target="_blank" rel="noopener">NWAC</a>'}}
+
+// Rivers (USGS)
+async function loadRiv(){const el=$('riv');el.textContent='Loading…';
+  try{const b=[P.o-0.35,P.a-0.25,P.o+0.35,P.a+0.25].map(x=>x.toFixed(3)).join(',');
+    const d=await J(`https://waterservices.usgs.gov/nwis/iv/?format=json&bBox=${b}&parameterCd=00060,00065&siteStatus=active`);
+    const by={};for(const t of d.value.timeSeries){const si=t.sourceInfo,id=si.siteCode[0].value,g=si.geoLocation.geogLocation;const v=t.values[0].value.at(-1);if(!v)continue;by[id]??={id,n:si.siteName,d:mi(P.a,P.o,g.latitude,g.longitude)};by[id][t.variable.variableCode[0].value]=v}
+    const l=Object.values(by).sort((a,b)=>a.d-b.d).slice(0,4);
+    el.innerHTML=l.length?`<table><tr><th>Gauge</th><th>Flow</th><th>Stage</th></tr>${l.map(x=>`<tr><td style="white-space:normal"><a href="https://waterdata.usgs.gov/monitoring-location/${esc(x.id)}/" target="_blank" rel="noopener">${esc(x.n.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()))}</a><div class="mut">${x.d.toFixed(0)} mi</div></td><td>${x['00060']?Math.round(+x['00060'].value)+' cfs':''}</td><td>${x['00065']?(+x['00065'].value).toFixed(1)+' ft':''}</td></tr>`).join('')}</table>`:'No active gauges within about 15 miles.';
+  }catch(e){el.textContent='USGS failed ('+e.message+')'}}
+
+// Links
+function drawLinks(){const {a,o}=P,d=selDay();const L=[
+ ['NWS point forecast',`https://forecast.weather.gov/MapClick.php?lat=${a}&lon=${o}`],
+ ['Windy',`https://www.windy.com/?${a},${o},11`],
+ ['SunCalc',`https://www.suncalc.org/#/${a},${o},13/${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())}/12:00/1/3`],
+ ['Puget Sound marine',`https://forecast.weather.gov/shmrn.php?mz=pzz135`],
+ ['American Whitewater','https://www.americanwhitewater.org/content/River/view/river-index'],
+ ['Kitsap water trails','https://kitsappeninsulawatertrails.com/maps/'],
+ ['Google Maps',`https://www.google.com/maps/search/?api=1&query=${a},${o}`]];
+ const permits=[['Discover Pass (state parks, DNR, WDFW)','https://discoverpass.wa.gov'],['Northwest Forest Pass, Recreation.gov','https://www.recreation.gov'],['Olympic NP conditions','https://www.nps.gov/olym/planyourvisit/conditions.htm'],['Rainier NP conditions','https://www.nps.gov/mora/planyourvisit/conditions.htm']];
+ $('links').innerHTML=L.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a>`).join('')+`<div style="margin-top:8px"><b>Parking and permits</b></div>`+permits.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a>`).join('')}
+
+// Start
+const h=location.hash.slice(1).split(',').map(Number);
+if(h.length===2&&h.every(Number.isFinite))go(h[0],h[1],null);else{const l=ls.get('last',null);if(l)go(l.a,l.o,l.n)}
+}
+</script>
+</body>
+</html>
