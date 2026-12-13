@@ -41,6 +41,9 @@ th{color:var(--mut);font-weight:500;font-size:12px}
 .hide{display:none!important}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px}
 .kv b{font-weight:600}
+.glow{background:linear-gradient(90deg,#ff7e5f40,#feb47b30,#b06ad440);border-left:5px solid #ff7e5f;border-radius:8px;padding:8px 10px;margin-bottom:10px}
+.glow b{font-size:16px}
+tr.glow td{background:#ff7e5f26}tr.glow td:first-child{box-shadow:inset 4px 0 #ff7e5f}
 </style>
 </head>
 <body>
@@ -93,7 +96,7 @@ async function J(url){const r=await fetch(url,{headers:{Accept:'application/geo+
 const DIRS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 const comp=b=>DIRS[Math.round(((b%360)+360)%360/22.5)%16];
 const H8={N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315};
-let P=null;
+let P=null,GD=null,GV=null;
 const today=new Date();$('day').value=today.getFullYear()+'-'+pad(today.getMonth()+1)+'-'+pad(today.getDate());
 const selDay=()=>{const [y,m,d]=$('day').value.split('-').map(Number);return new Date(y,m-1,d)};
 
@@ -125,7 +128,7 @@ $('mode').onchange=()=>{const m=$('mode').value;document.querySelectorAll('secti
 $('day').onchange=()=>P&&(drawSun(),loadTide(),loadCur());
 $('hdg').onchange=()=>P&&drawSun();
 
-function go(a,o,n){a=+(+a).toFixed(4);o=+(+o).toFixed(4);P={a,o,n:n||`${a}, ${o}`};
+function go(a,o,n){GD=null;a=+(+a).toFixed(4);o=+(+o).toFixed(4);P={a,o,n:n||`${a}, ${o}`};
   location.hash=`${a},${o}`;ls.set('last',P);
   mk.setLatLng([a,o]).addTo(map);map.setView([a,o],Math.max(map.getZoom(),10));
   $('pname').textContent=P.n;$('pmeta').textContent=`${a}, ${o}`;
@@ -136,10 +139,10 @@ async function loadWx(){const el=$('wx');el.textContent='Loading…';
   try{const pt=(await J(`https://api.weather.gov/points/${P.a},${P.o}`)).properties;
     const rl=pt.relativeLocation?.properties;if(!P.n.includes(',')||P.n.match(/^-?\d/)){if(rl){P.n=P.n.match(/^-?\d|My location/)?`Near ${rl.city}, ${rl.state}`:P.n;$('pname').textContent=P.n}}
     const [fc,hr,gd,al]=await Promise.all([J(pt.forecast),J(pt.forecastHourly),J(pt.forecastGridData),J(`https://api.weather.gov/alerts/active?point=${P.a},${P.o}`).catch(()=>({features:[]}))]);
-    const g=gd.properties,elev=Math.round((g.elevation?.value||0)*3.281);
+    const g=gd.properties;GD=g;const elev=Math.round((g.elevation?.value||0)*3.281);
     const val=(s,t)=>{for(const v of (s?.values||[])){const [st,du]=v.validTime.split('/');const t0=new Date(st);const h=+(du.match(/(\d+)H/)||[0,0])[1]+24*+(du.match(/P(\d+)D/)||[0,0])[1];if(t>=t0&&t<t0.getTime()+h*36e5)return v.value}return null};
     const now=Date.now(),in48=now+48*36e5;let snow=0;for(const v of (g.snowfallAmount?.values||[])){const t0=new Date(v.validTime.split('/')[0]);if(t0>=now-36e5&&t0<in48)snow+=v.value||0}
-    const sl=val(g.snowLevel,new Date());
+    GV=val;drawSun();const sl=val(g.snowLevel,new Date());
     $('wxSrc').textContent=`NWS grid ${g.gridId||''} · elev ${elev} ft`;
     const per=hr.properties.periods.slice(0,12);
     const alerts=(al.features||[]).map(a=>`<div class="alert"><b>${esc(a.properties.event)}</b> ${esc(a.properties.headline||'')}</div>`).join('');
@@ -147,7 +150,7 @@ async function loadWx(){const el=$('wx');el.textContent='Loading…';
     el.innerHTML=`${alerts}<div class="row" style="gap:18px;margin-bottom:6px"><div><div class="big">${per[0].temperature}°</div><div class="mut">${esc(per[0].shortForecast)}</div></div>
       <div class="kv"><span>Wind</span><b>${esc(per[0].windDirection)} ${esc(per[0].windSpeed)}${gust(val(g.windGust,new Date()))}</b>
       <span>Snow next 48 h</span><b>${(snow/25.4).toFixed(1)} in</b>${sl!=null?`<span>Snow level</span><b>${Math.round(sl*3.281/100)*100} ft</b>`:''}</div></div>
-      <div class="scroll"><table><tr><th>Time</th><th>Temp</th><th>Wind</th><th>Gust</th><th>Rain</th><th>Sky</th></tr>${per.map(h=>{const t=new Date(h.startTime);const gu=val(g.windGust,t);return `<tr><td>${t.getHours()===0?dfmt(t)+' ':''}${tfmt(t)}</td><td>${h.temperature}°</td><td>${esc(h.windDirection)} ${esc(h.windSpeed)}</td><td>${gu!=null?Math.round(gu/1.609)+' mph':''}</td><td>${h.probabilityOfPrecipitation?.value??0}%</td><td>${esc(h.shortForecast)}</td></tr>`}).join('')}</table></div>
+      <div class="scroll"><table><tr><th>Time</th><th>Temp</th><th>Wind</th><th>Gust</th><th>Rain</th><th>Sky</th></tr>${per.map(h=>{const t=new Date(h.startTime);const gu=val(g.windGust,t);const cwd=colorWins(new Date(t.getFullYear(),t.getMonth(),t.getDate()),P.a,P.o);return `<tr${inWin(t,cwd)?' class="glow" title="Cloud color window"':''}><td>${t.getHours()===0?dfmt(t)+' ':''}${tfmt(t)}</td><td>${h.temperature}°</td><td>${esc(h.windDirection)} ${esc(h.windSpeed)}</td><td>${gu!=null?Math.round(gu/1.609)+' mph':''}</td><td>${h.probabilityOfPrecipitation?.value??0}%</td><td>${esc(h.shortForecast)}</td></tr>`}).join('')}</table></div>
       <details style="margin-top:8px"><summary>Next 3 days</summary>${p0.slice(0,6).map(x=>`<p><b>${esc(x.name)}:</b> ${esc(x.detailedForecast)}</p>`).join('')}</details>`;
   }catch(e){el.innerHTML=`Weather failed (${esc(e.message)}). NWS covers the US only.`}}
 const gust=k=>k?`, gusts ${Math.round(k/1.609)} mph`:'';
@@ -157,18 +160,26 @@ function sunAt(d,lat,lon){const dd=d/864e5-0.5+2440588-2451545,M=R*(357.5291+0.9
   const dec=Math.asin(Math.sin(Lm)*Math.sin(e)),ra=Math.atan2(Math.sin(Lm)*Math.cos(e),Math.cos(Lm)),H=R*(280.16+360.9856235*dd)+R*lon-ra,ph=R*lat;
   const alt=Math.asin(Math.sin(ph)*Math.sin(dec)+Math.cos(ph)*Math.cos(dec)*Math.cos(H));const az=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(ph)-Math.tan(dec)*Math.cos(ph));
   return{alt:alt/R,brg:(az/R+180+360)%360}}
+// Cloud color window: sun from 2° above to 6° below the horizon
+function colorWins(d0,lat,lon){const w={am:null,pm:null};let p=null;for(let m=0;m<=1440;m+=2){const t=new Date(d0.getTime()+m*6e4),a=sunAt(t,lat,lon).alt;
+  if(p){if(p.a<-6&&a>=-6)w.am={a:t};if(p.a<2&&a>=2&&w.am)w.am.b=t;if(p.a>=2&&a<2)w.pm={a:t};if(p.a>=-6&&a<-6&&w.pm)w.pm.b=t}p={a}}
+  return w}
+const inWin=(t,w)=>['am','pm'].some(k=>w[k]?.b&&t<w[k].b&&t.getTime()+36e5>w[k].a);
+function odds(w){if(!GD||!w?.b)return'';const sc=GV(GD.skyCover,new Date((w.a.getTime()+w.b.getTime())/2));if(sc==null)return'';
+  return ` <span class="mut">${sc}% cloud, ${sc<15?'clear sky, little color':sc<=80?'good odds':'thick overcast, likely gray'}</span>`}
 function drawSun(){const d0=selDay(),st=[];for(let m=0;m<=1440;m+=4){const t=new Date(d0.getTime()+m*6e4);st.push({t,...sunAt(t,P.a,P.o)})}
   const cross=lv=>{let up=null,dn=null;for(let i=1;i<st.length;i++){const a=st[i-1],b=st[i];if(a.alt<lv&&b.alt>=lv&&!up)up=b;if(a.alt>=lv&&b.alt<lv)dn=a}return[up,dn]};
   const [rise,set]=cross(-0.833),[g1,g2]=cross(6),noon=st.reduce((x,y)=>y.alt>x.alt?y:x);
   const h=H8[$('hdg').value],back=(h+180)%360;
   const win=hd=>{const w=[];let cur=null;for(const s of st){const df=Math.abs(((s.brg-hd+540)%360)-180);const hit=s.alt>-0.5&&s.alt<25&&df<=35;if(hit&&!cur)cur={a:s.t};if(!hit&&cur){cur.b=s.t;w.push(cur);cur=null}}if(cur){cur.b=st.at(-1).t;w.push(cur)}return w.length?w.map(x=>`${tfmt(x.a)} to ${tfmt(x.b)}`).join(', '):'never, sun stays out of your eyes'};
-  $('sun').innerHTML=!rise?'Sun does not rise this day.':`<div class="kv"><span>Sunrise</span><b>${tfmt(rise.t)} <span class="mut">${comp(rise.brg)} (${Math.round(rise.brg)}°)</span></b>
+  const cw=colorWins(d0,P.a,P.o),cf=x=>x?.b?`${tfmt(x.a)} to ${tfmt(x.b)}`:'none';
+  $('sun').innerHTML=!rise?'Sun does not rise this day.':`<div class="glow"><div class="kv"><span>Cloud color AM</span><b>${cf(cw.am)}${odds(cw.am)}</b><span>Cloud color PM</span><b>${cf(cw.pm)}${odds(cw.pm)}</b></div></div><div class="kv"><span>Sunrise</span><b>${tfmt(rise.t)} <span class="mut">${comp(rise.brg)} (${Math.round(rise.brg)}°)</span></b>
    <span>Sunset</span><b>${tfmt(set.t)} <span class="mut">${comp(set.brg)} (${Math.round(set.brg)}°)</span></b>
    <span>High point</span><b>${tfmt(noon.t)}, ${Math.round(noon.alt)}° up in the ${comp(noon.brg)}</b>
    <span>Golden light</span><b>${g1?`until ${tfmt(g1.t)}, after ${tfmt(g2.t)}`:'all day (low sun)'}</b>
    <span>Glare heading ${$('hdg').value}</span><b>${win(h)}</b>
    <span>Glare heading ${comp(back).replace(/^(.)(.)(.)$/,'$2$3')}</span><b>${win(back)}</b></div>
-   <div class="mut" style="margin-top:6px">Glare means the sun is low (under 25°) and within 35° of where you're facing. Second line is your return leg.</div>`}
+   <div class="mut" style="margin-top:6px">Glare means the sun is low (under 25°) and within 35° of where you're facing. Second line is your return leg. Cloud color peaks when there's a gap low on the horizon toward the sun.</div>`}
 
 // Tides (NOAA nearest station)
 async function stations(type){const k='st_'+type,c=ls.get(k,null);if(c&&Date.now()-c.t<30*864e5)return c.s;
